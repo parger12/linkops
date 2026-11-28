@@ -3,6 +3,7 @@ ARG PYTHON_VERSION=3.12
 
 FROM python:${PYTHON_VERSION}-slim AS build
 ENV PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
+WORKDIR /build
 RUN python -m venv /venv
 ENV PATH=/venv/bin:$PATH
 COPY requirements.txt .
@@ -16,7 +17,7 @@ COPY . .
 RUN ruff check . && pytest -q
 
 FROM python:${PYTHON_VERSION}-slim AS runtime
-LABEL org.opencontainers.image.source="https://github.com/OWNER/linkops" \
+LABEL org.opencontainers.image.source="https://github.com/parger12/linkops" \
       org.opencontainers.image.description="linkops click-aggregation worker"
 ENV PATH=/venv/bin:$PATH PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 RUN useradd --uid 10001 --no-create-home app
