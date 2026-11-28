@@ -1,0 +1,33 @@
+# `helm test <release>` — creates a link through the Service and follows the redirect.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: {{ include "linkops.fullname" . }}-smoke
+  labels:
+    {{- include "linkops.labels" . | nindent 4 }}
+    helm.sh/test: "true"
+  annotations:
+    helm.sh/hook: test
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  restartPolicy: Never
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 100
+    seccompProfile: { type: RuntimeDefault }
+  containers:
+    - name: smoke
+      image: curlimages/curl:8.17.0
+      command: ["/bin/sh", "-ec"]
+      args:
+        - |
+          svc=http://{{ include "linkops.fullname" . }}-api
+          code=$(curl -fsS -X POST $svc/api/links -H 'Content-Type: application/json' \
+                 -d '{"url":"https://example.com/helm-test"}' | sed -E 's/.*"code":"([^"]+)".*/\1/')
+          echo "created /$code"
+          test "$(curl -fsS -o /dev/null -w '%{redirect_url}' $svc/$code)" = "https://example.com/helm-test"
+          echo "redirect OK"
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities: { drop: [ALL] }

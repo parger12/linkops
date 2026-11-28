@@ -1,0 +1,104 @@
+{{- if .Values.networkPolicy.enabled }}
+{{- $np := .Values.networkPolicy -}}
+# Default: deny all ingress traffic to pods of this release.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "linkops.fullname" . }}-default-deny
+  labels:
+    {{- include "linkops.labels" . | nindent 4 }}
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+---
+# api: reachable from the ingress controller and Prometheus
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "linkops.fullname" . }}-api
+  labels:
+    {{- include "linkops.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "linkops.selectorLabels" (dict "ctx" . "component" "api") | nindent 6 }}
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: {{ $np.ingressNamespace }} }
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: {{ $np.monitoringNamespace }} }
+        - podSelector:
+            matchLabels: { helm.sh/test: "true" }
+      ports:
+        - { port: 8000 }
+---
+# worker: only metrics scraping
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "linkops.fullname" . }}-worker
+  labels:
+    {{- include "linkops.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "linkops.selectorLabels" (dict "ctx" . "component" "worker") | nindent 6 }}
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: {{ $np.monitoringNamespace }} }
+      ports:
+        - { port: 9100 }
+---
+# redis: only api and worker
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "linkops.fullname" . }}-redis
+  labels:
+    {{- include "linkops.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "linkops.selectorLabels" (dict "ctx" . "component" "redis") | nindent 6 }}
+  ingress:
+    - from:
+        - podSelector:
+            matchExpressions:
+              - { key: app.kubernetes.io/name, operator: In, values: [api, worker] }
+            matchLabels: { app.kubernetes.io/instance: {{ .Release.Name }} }
+      ports:
+        - { port: 6379 }
+---
+# postgres: api/worker, replication between instances, CNPG operator, Prometheus
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "linkops.fullname" . }}-postgres
+  labels:
+    {{- include "linkops.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      cnpg.io/cluster: {{ include "linkops.dbCluster" . }}
+  ingress:
+    - from:
+        - podSelector:
+            matchExpressions:
+              - { key: app.kubernetes.io/name, operator: In, values: [api, worker] }
+            matchLabels: { app.kubernetes.io/instance: {{ .Release.Name }} }
+        - podSelector:
+            matchLabels:
+              cnpg.io/cluster: {{ include "linkops.dbCluster" . }}
+      ports:
+        - { port: 5432 }
+    - from:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: cnpg-system }
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: {{ $np.monitoringNamespace }} }
+      ports:
+        - { port: 8000 }
+        - { port: 9187 }
+{{- end }}

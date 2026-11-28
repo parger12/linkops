@@ -1,0 +1,4 @@
+linkops {{ .Values.image.tag }} deployed to {{ .Release.Namespace }}.
+
+  URL:   http://{{ .Values.ingress.host }}:8080
+  Test:  helm test {{ .Release.Name }} -n {{ .Release.Namespace }}

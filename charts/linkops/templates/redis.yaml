@@ -1,0 +1,65 @@
+{{- $c := dict "ctx" . "component" "redis" -}}
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ include "linkops.redisHost" . }}
+  labels:
+    {{- include "linkops.labels" . | nindent 4 }}
+    {{- include "linkops.selectorLabels" $c | nindent 4 }}
+spec:
+  serviceName: {{ include "linkops.redisHost" . }}
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "linkops.selectorLabels" $c | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "linkops.labels" . | nindent 8 }}
+        {{- include "linkops.selectorLabels" $c | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        {{- include "linkops.podSecurityContext" . | nindent 8 }}
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
+      containers:
+        - name: redis
+          image: {{ .Values.redis.image }}
+          # AOF persistence so un-acked click events survive a restart
+          args: ["--appendonly", "yes", "--dir", "/data"]
+          ports:
+            - { name: redis, containerPort: 6379 }
+          readinessProbe:
+            exec: { command: ["redis-cli", "ping"] }
+            periodSeconds: 5
+          livenessProbe:
+            tcpSocket: { port: redis }
+            periodSeconds: 10
+          resources:
+            {{- toYaml .Values.redis.resources | nindent 12 }}
+          securityContext:
+            {{- include "linkops.containerSecurityContext" . | nindent 12 }}
+          volumeMounts:
+            - { name: data, mountPath: /data }
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests:
+            storage: {{ .Values.redis.storage }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "linkops.redisHost" . }}
+  labels:
+    {{- include "linkops.labels" . | nindent 4 }}
+spec:
+  selector:
+    {{- include "linkops.selectorLabels" $c | nindent 4 }}
+  ports:
+    - { name: redis, port: 6379, targetPort: redis }

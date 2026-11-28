@@ -1,0 +1,63 @@
+{{- $c := dict "ctx" . "component" "worker" -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "linkops.fullname" . }}-worker
+  labels:
+    {{- include "linkops.labels" . | nindent 4 }}
+    {{- include "linkops.selectorLabels" $c | nindent 4 }}
+spec:
+  replicas: {{ .Values.worker.replicas }}
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      {{- include "linkops.selectorLabels" $c | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "linkops.labels" . | nindent 8 }}
+        {{- include "linkops.selectorLabels" $c | nindent 8 }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        {{- include "linkops.podSecurityContext" . | nindent 8 }}
+      containers:
+        - name: worker
+          image: {{ include "linkops.image" $c }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - { name: metrics, containerPort: 9100 }
+          env:
+            {{- include "linkops.commonEnv" . | nindent 12 }}
+            - name: BATCH_SIZE
+              value: {{ .Values.worker.batchSize | quote }}
+            # unique consumer name per pod so replicas share the stream
+            - name: CONSUMER_NAME
+              valueFrom: { fieldRef: { fieldPath: metadata.name } }
+          readinessProbe:
+            httpGet: { path: /metrics, port: metrics }
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /metrics, port: metrics }
+            periodSeconds: 20
+          resources:
+            {{- toYaml .Values.worker.resources | nindent 12 }}
+          securityContext:
+            {{- include "linkops.containerSecurityContext" . | nindent 12 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "linkops.fullname" . }}-worker
+  labels:
+    {{- include "linkops.labels" . | nindent 4 }}
+    {{- include "linkops.selectorLabels" $c | nindent 4 }}
+spec:
+  selector:
+    {{- include "linkops.selectorLabels" $c | nindent 4 }}
+  ports:
+    - { name: metrics, port: 9100, targetPort: metrics }

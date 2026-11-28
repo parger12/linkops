@@ -22,3 +22,27 @@ test: ## Lint + unit tests for all services (inside Docker, same as CI)
 
 smoke: ## End-to-end smoke test against BASE_URL (default http://localhost:8000)
 	./scripts/smoke-test.sh
+
+##@ Kubernetes (kind + Terraform)
+TF := terraform -chdir=infra/terraform
+DEV_URL := http://dev.linkops.localtest.me:8080
+
+.PHONY: cluster-up cluster-down deploy-dev lint-iac
+cluster-up: ## Create kind cluster + platform add-ons with Terraform
+	$(TF) init -input=false
+	$(TF) apply -auto-approve -input=false
+
+cluster-down: ## Destroy the kind cluster
+	$(TF) destroy -auto-approve -input=false
+
+deploy-dev: ## Helm-install the app into linkops-dev (TAG=<image tag>, default latest)
+	helm upgrade --install linkops charts/linkops -n linkops-dev \
+	  --set image.tag=$(or $(TAG),latest) \
+	  --set ingress.host=dev.linkops.localtest.me --set api.baseUrl=$(DEV_URL) \
+	  --wait --timeout 5m
+	helm test linkops -n linkops-dev
+	./scripts/smoke-test.sh $(DEV_URL)
+
+lint-iac: ## terraform fmt/validate + helm lint
+	$(TF) fmt -check -recursive && $(TF) validate
+	helm lint charts/linkops --strict

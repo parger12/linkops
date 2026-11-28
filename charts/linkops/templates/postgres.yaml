@@ -1,0 +1,23 @@
+# Postgres managed by the CloudNativePG operator.
+# The operator generates the "<cluster>-app" Secret (incl. a ready-made `uri`) consumed by api/worker.
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: {{ include "linkops.dbCluster" . }}
+  labels:
+    {{- include "linkops.labels" . | nindent 4 }}
+spec:
+  instances: {{ .Values.postgres.instances }}
+  primaryUpdateStrategy: unsupervised
+  bootstrap:
+    initdb:
+      database: linkops
+      owner: linkops
+  storage:
+    size: {{ .Values.postgres.storage }}
+  resources:
+    {{- toYaml .Values.postgres.resources | nindent 4 }}
+  {{- if .Values.monitoring.serviceMonitor }}
+  monitoring:
+    enablePodMonitor: true
+  {{- end }}

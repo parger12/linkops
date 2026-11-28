@@ -1,0 +1,19 @@
+{{- if .Values.monitoring.serviceMonitor }}
+{{- range $component, $port := dict "api" "http" "worker" "metrics" }}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ include "linkops.fullname" $ }}-{{ $component }}
+  labels:
+    {{- include "linkops.labels" $ | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "linkops.selectorLabels" (dict "ctx" $ "component" $component) | nindent 6 }}
+  endpoints:
+    - port: {{ $port }}
+      path: /metrics
+      interval: 15s
+{{- end }}
+{{- end }}

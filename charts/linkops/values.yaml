@@ -1,0 +1,59 @@
+# -- Global image settings
+image:
+  registry: ghcr.io/parger12
+  # -- Image tag shared by api and worker. CI pins this to the commit SHA in gitops/.
+  tag: latest
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+
+api:
+  replicas: 2
+  baseUrl: http://linkops.localtest.me:8080
+  resources:
+    requests: { cpu: 50m, memory: 96Mi }
+    limits: { memory: 256Mi }
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 6
+    targetCPUUtilizationPercentage: 70
+  pdb:
+    minAvailable: 1
+
+worker:
+  replicas: 1
+  batchSize: 100
+  resources:
+    requests: { cpu: 25m, memory: 64Mi }
+    limits: { memory: 128Mi }
+
+ingress:
+  enabled: true
+  className: traefik
+  host: linkops.localtest.me
+  annotations: {}
+
+postgres:
+  # -- Number of CloudNativePG instances (1 primary + N-1 streaming replicas)
+  instances: 1
+  storage: 1Gi
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+    limits: { memory: 512Mi }
+
+redis:
+  image: redis:7.4-alpine
+  storage: 512Mi
+  resources:
+    requests: { cpu: 25m, memory: 32Mi }
+    limits: { memory: 128Mi }
+
+networkPolicy:
+  enabled: true
+  ingressNamespace: traefik
+  monitoringNamespace: monitoring
+
+monitoring:
+  # -- Create ServiceMonitors (requires prometheus-operator CRDs)
+  serviceMonitor: false
