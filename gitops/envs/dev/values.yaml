@@ -1,6 +1,6 @@
 # Managed by CI: image.tag is bumped on every push to main.
 image:
-  tag: sha-9f1662deb833cc82cef9626fd5bd1656c722093a
+  tag: sha-80b505b2f19dbdc22d6dda05b60150fa42981563
 api:
   baseUrl: http://dev.linkops.localtest.me:8080
   autoscaling:
