@@ -1,16 +1,13 @@
 # Managed by CI: image.tag is bumped on every push to main.
 image:
-  tag: sha-8a4ca39f0bc59d3d1d338c9f49f6628d92988442
-
+  tag: sha-9f1662deb833cc82cef9626fd5bd1656c722093a
 api:
   baseUrl: http://dev.linkops.localtest.me:8080
   autoscaling:
     minReplicas: 1
     maxReplicas: 3
-
 ingress:
   host: dev.linkops.localtest.me
-
 monitoring:
   serviceMonitor: true
   prometheusRule: true
