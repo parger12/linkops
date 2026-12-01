@@ -1,0 +1,53 @@
+# One Argo CD Application per environment, generated from the list below.
+# Chart comes from charts/linkops; per-env overrides from gitops/envs/<env>/values.yaml.
+# CI bumps image.tag in those files: main -> dev, v*.*.* tags -> prod.
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: linkops
+  namespace: argocd
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+    - list:
+        elements:
+          - env: dev
+          - env: prod
+  template:
+    metadata:
+      name: "linkops-{{ .env }}"
+      labels:
+        app.kubernetes.io/part-of: linkops
+        environment: "{{ .env }}"
+    spec:
+      project: default
+      sources:
+        - repoURL: https://github.com/parger12/linkops.git
+          targetRevision: main
+          path: charts/linkops
+          helm:
+            releaseName: linkops
+            valueFiles:
+              - $values/gitops/envs/{{ .env }}/values.yaml
+        - repoURL: https://github.com/parger12/linkops.git
+          targetRevision: main
+          ref: values
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: "linkops-{{ .env }}"   # created by Terraform
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - ServerSideApply=true
+        retry:
+          limit: 5
+          backoff: { duration: 10s, factor: 2, maxDuration: 3m }
+      ignoreDifferences:
+        # replicas are owned by the HPA
+        - group: apps
+          kind: Deployment
+          name: linkops-api
+          jsonPointers: [/spec/replicas]

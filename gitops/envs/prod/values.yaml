@@ -1,0 +1,23 @@
+# Managed by CI: image.tag is bumped when a v*.*.* tag is pushed.
+image:
+  tag: sha-8a4ca39f0bc59d3d1d338c9f49f6628d92988442
+
+api:
+  baseUrl: http://linkops.localtest.me:8080
+  autoscaling:
+    minReplicas: 2
+    maxReplicas: 6
+
+worker:
+  replicas: 2
+
+ingress:
+  host: linkops.localtest.me
+
+postgres:
+  instances: 2   # primary + streaming replica
+
+monitoring:
+  serviceMonitor: true
+  prometheusRule: true
+  dashboard: true

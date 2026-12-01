@@ -1,0 +1,13 @@
+global:
+  domain: argocd.localtest.me
+configs:
+  params:
+    server.insecure: true   # TLS is terminated (or not) at the ingress
+  cm:
+    timeout.reconciliation: 60s
+server:
+  ingress:
+    enabled: true
+    ingressClassName: traefik
+dex: { enabled: false }
+notifications: { enabled: false }

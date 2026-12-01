@@ -4,7 +4,7 @@ SERVICES := api worker
 
 .PHONY: help
 help: ## Show this help
-	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-14s\033[0m %s\n",$$1,$$2}'
+	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-16s\033[0m %s\n",$$1,$$2}'
 
 ##@ Local (docker compose)
 .PHONY: up down logs test smoke
@@ -23,25 +23,37 @@ test: ## Lint + unit tests for all services (inside Docker, same as CI)
 smoke: ## End-to-end smoke test against BASE_URL (default http://localhost:8000)
 	./scripts/smoke-test.sh
 
-##@ Kubernetes (kind + Terraform)
+##@ Kubernetes (kind + Terraform + Argo CD)
 TF := terraform -chdir=infra/terraform
-DEV_URL := http://dev.linkops.localtest.me:8080
+SANDBOX_URL := http://sandbox.linkops.localtest.me:8080
 
-.PHONY: cluster-up cluster-down deploy-dev lint-iac
-cluster-up: ## Create kind cluster + platform add-ons with Terraform
+.PHONY: cluster-up cluster-down status urls argocd-password deploy-sandbox lint-iac
+cluster-up: ## Create kind cluster, platform add-ons, monitoring and Argo CD (Argo then deploys dev/prod)
 	$(TF) init -input=false
 	$(TF) apply -auto-approve -input=false
+	@$(MAKE) --no-print-directory urls
 
 cluster-down: ## Destroy the kind cluster
 	$(TF) destroy -auto-approve -input=false
 
-deploy-dev: ## Helm-install the app into linkops-dev (TAG=<image tag>, default latest)
-	helm upgrade --install linkops charts/linkops -n linkops-dev \
+status: ## Show Argo CD applications and app pods
+	kubectl get applications -n argocd
+	kubectl get pods -n linkops-dev
+	kubectl get pods -n linkops-prod
+
+urls: ## Print service URLs
+	@$(TF) output -json endpoints | python3 -c 'import json,sys; [print(f"  {k:<11} {v}") for k,v in json.load(sys.stdin).items()]'
+
+argocd-password: ## Print the initial Argo CD admin password
+	@kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d; echo
+
+deploy-sandbox: ## Helm-install a throwaway copy outside GitOps into linkops-sandbox (TAG=<image tag>)
+	helm upgrade --install linkops charts/linkops -n linkops-sandbox --create-namespace \
 	  --set image.tag=$(or $(TAG),latest) \
-	  --set ingress.host=dev.linkops.localtest.me --set api.baseUrl=$(DEV_URL) \
+	  --set ingress.host=sandbox.linkops.localtest.me --set api.baseUrl=$(SANDBOX_URL) \
 	  --wait --timeout 5m
-	helm test linkops -n linkops-dev
-	./scripts/smoke-test.sh $(DEV_URL)
+	helm test linkops -n linkops-sandbox
+	./scripts/smoke-test.sh $(SANDBOX_URL)
 
 lint-iac: ## terraform fmt/validate + helm lint
 	$(TF) fmt -check -recursive && $(TF) validate

@@ -1,6 +1,6 @@
 # ---------------------------------------------------------------------------
 # Platform add-ons installed into the cluster.
-# Application workloads are NOT managed here — they are delivered via GitOps.
+# Application workloads are NOT managed here — Argo CD delivers them (argocd.tf).
 # ---------------------------------------------------------------------------
 
 resource "helm_release" "traefik" {

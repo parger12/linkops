@@ -52,12 +52,19 @@ jobs:
       - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
       - name: helm lint
         run: helm lint charts/linkops --strict
-      - name: kubeconform (rendered manifests incl. CRDs)
+      - name: kubeconform (rendered chart per env + GitOps manifests, incl. CRDs)
         run: |
-          helm template ci charts/linkops --set monitoring.serviceMonitor=true \
-            | docker run --rm -i ghcr.io/yannh/kubeconform:v0.7.0 -strict -summary \
-                -schema-location default \
-                -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'
+          kubeconform() {
+            docker run --rm -i -v "$PWD:/repo:ro" ghcr.io/yannh/kubeconform:v0.7.0 -strict -summary \
+              -schema-location default \
+              -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' "$@"
+          }
+          for env in dev prod; do
+            echo "== $env"
+            helm template linkops charts/linkops -n "linkops-$env" -f "gitops/envs/$env/values.yaml" | kubeconform
+          done
+          echo "== gitops/apps"
+          kubeconform /repo/gitops/apps
 
   build:
     name: Test, build & scan (${{ matrix.service }})
@@ -167,3 +174,35 @@ jobs:
       - name: Tear down
         if: always()
         run: docker compose down -v
+
+  # GitOps promotion: CI never talks to the cluster. It only commits the new
+  # image tag to gitops/envs/<env>/values.yaml and Argo CD rolls it out.
+  promote:
+    name: Promote to ${{ startsWith(github.ref, 'refs/tags/') && 'prod' || 'dev' }}
+    runs-on: ubuntu-latest
+    needs: e2e
+    if: github.event_name == 'push'
+    permissions:
+      contents: write
+    concurrency:
+      group: gitops-promote
+      cancel-in-progress: false
+    env:
+      ENV: ${{ startsWith(github.ref, 'refs/tags/') && 'prod' || 'dev' }}
+      # same tags docker/metadata-action produced in the build job
+      TAG: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || format('sha-{0}', github.sha) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+      - name: Bump image tag
+        run: |
+          tag="${TAG#v}"   # v1.2.3 -> 1.2.3 (metadata-action semver pattern)
+          file="gitops/envs/$ENV/values.yaml"
+          yq -i ".image.tag = \"$tag\"" "$file"
+          git diff --exit-code --quiet "$file" && { echo "already at $tag"; exit 0; }
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "chore(gitops): deploy $tag to $ENV"
+          for i in 1 2 3; do git pull --rebase origin main && git push origin HEAD:main && exit 0; sleep $((i * 5)); done
+          exit 1

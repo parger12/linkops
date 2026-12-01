@@ -1,0 +1,48 @@
+{{- if .Values.monitoring.prometheusRule }}
+{{- $ns := .Release.Namespace }}
+{{- $api := printf "%s-api" (include "linkops.fullname" .) }}
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: {{ include "linkops.fullname" . }}
+  labels:
+    {{- include "linkops.labels" . | nindent 4 }}
+spec:
+  groups:
+    - name: linkops.rules
+      rules:
+        - alert: LinkopsApiDown
+          expr: absent(up{namespace="{{ $ns }}", service="{{ $api }}"} == 1)
+          for: 2m
+          labels: { severity: critical }
+          annotations:
+            summary: "linkops API in {{ $ns }} has no healthy targets"
+        - alert: LinkopsApiHighErrorRate
+          expr: |
+            sum(rate(http_requests_total{namespace="{{ $ns }}", status=~"5.."}[5m]))
+              / clamp_min(sum(rate(http_requests_total{namespace="{{ $ns }}"}[5m])), 1e-9) > 0.05
+          for: 5m
+          labels: { severity: warning }
+          annotations:
+            summary: "More than 5% of API requests fail with 5xx in {{ $ns }}"
+        - alert: LinkopsRedirectLatencyHigh
+          expr: |
+            histogram_quantile(0.95,
+              sum by (le) (rate(http_request_duration_seconds_bucket{namespace="{{ $ns }}", path="/{code}"}[5m]))) > 0.25
+          for: 10m
+          labels: { severity: warning }
+          annotations:
+            summary: "p95 redirect latency above 250ms in {{ $ns }}"
+        - alert: LinkopsWorkerBacklog
+          expr: max(worker_stream_pending{namespace="{{ $ns }}"}) > 1000
+          for: 5m
+          labels: { severity: warning }
+          annotations:
+            summary: "Click stream backlog is growing — worker is not keeping up in {{ $ns }}"
+        - alert: LinkopsWorkerFlushErrors
+          expr: sum(rate(worker_batches_total{namespace="{{ $ns }}", result="error"}[5m])) > 0
+          for: 5m
+          labels: { severity: warning }
+          annotations:
+            summary: "Worker fails to write click batches to Postgres in {{ $ns }}"
+{{- end }}

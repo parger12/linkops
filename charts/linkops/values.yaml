@@ -57,3 +57,7 @@ networkPolicy:
 monitoring:
   # -- Create ServiceMonitors (requires prometheus-operator CRDs)
   serviceMonitor: false
+  # -- Create PrometheusRule with alerts (requires prometheus-operator CRDs)
+  prometheusRule: false
+  # -- Ship a Grafana dashboard as a ConfigMap (picked up by the Grafana sidecar)
+  dashboard: false

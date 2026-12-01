@@ -2,7 +2,7 @@ apiVersion: v2
 name: linkops
 description: URL shortener (API + click-aggregation worker) with Postgres (CloudNativePG) and Redis
 type: application
-version: 0.1.0
+version: 0.2.0
 appVersion: "0.1.0"
 home: https://github.com/parger12/linkops
 sources: [https://github.com/parger12/linkops]

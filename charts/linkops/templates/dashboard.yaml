@@ -1,0 +1,15 @@
+{{- if .Values.monitoring.dashboard }}
+# Picked up by the Grafana sidecar (label grafana_dashboard=1) from any namespace.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "linkops.fullname" . }}-dashboard
+  labels:
+    {{- include "linkops.labels" . | nindent 4 }}
+    grafana_dashboard: "1"
+data:
+  linkops-{{ .Release.Namespace }}.json: |-
+    {{- .Files.Get "files/dashboard.json"
+        | replace "__NAMESPACE__" .Release.Namespace
+        | nindent 4 }}
+{{- end }}

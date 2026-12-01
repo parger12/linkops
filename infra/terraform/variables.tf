@@ -31,8 +31,32 @@ variable "chart_versions" {
   description = "Pinned Helm chart versions for platform add-ons"
   type        = map(string)
   default = {
-    traefik        = "43.0.0"
-    metrics_server = "3.14.0"
-    cloudnative_pg = "0.29.2"
+    traefik               = "43.0.0"
+    metrics_server        = "3.14.0"
+    cloudnative_pg        = "0.29.2"
+    kube_prometheus_stack = "94.3.0"
+    loki                  = "7.7.0"
+    alloy                 = "1.16.0"
+    argocd                = "10.20.2"
+    argocd_apps           = "2.0.10"
   }
+}
+
+variable "grafana_admin_password" {
+  description = "Grafana admin password (local cluster only — override via TF_VAR_grafana_admin_password)"
+  type        = string
+  default     = "linkops"
+  sensitive   = true
+}
+
+variable "gitops_repo_url" {
+  description = "Git repository Argo CD syncs from"
+  type        = string
+  default     = "https://github.com/parger12/linkops.git"
+}
+
+variable "gitops_revision" {
+  description = "Branch / tag Argo CD tracks"
+  type        = string
+  default     = "main"
 }
