@@ -19,6 +19,14 @@ resource "helm_release" "traefik" {
       websecure = { expose = { default = false } }
     }
     ingressClass = { enabled = true, isDefaultClass = true }
+    # NodePort has no LB address; publish one so Ingress status is populated
+    # (Argo CD reports Ingresses without an address as Progressing forever).
+    providers = {
+      kubernetesIngress = {
+        publishedService = { enabled = false }
+        ingressEndpoint  = { ip = "127.0.0.1" }
+      }
+    }
     # pin the controller to the node that has the host port mapping
     nodeSelector = { "ingress-ready" = "true" }
     tolerations = [{

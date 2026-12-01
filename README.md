@@ -129,6 +129,20 @@ outside GitOps, and runs `helm test` and the smoke test against it.
 - Images scanned with Trivy on every build; SBOM and provenance attached
 - Minimal `GITHUB_TOKEN` permissions per job
 
+## Troubleshooting
+
+**Logs in Loki contain `failed to create fsnotify watcher: too many open files`.**
+kind nodes share the host's inotify limits, and the defaults are too low for a cluster that also streams every pod's logs.
+Raise them on the host:
+
+```bash
+sudo sysctl fs.inotify.max_user_instances=512 fs.inotify.max_user_watches=524288
+printf 'fs.inotify.max_user_instances=512\nfs.inotify.max_user_watches=524288\n' | sudo tee /etc/sysctl.d/99-kind.conf
+```
+
+**Cluster is unreachable after a reboot.** The kind node containers are stopped:
+`docker start linkops-control-plane linkops-worker linkops-worker2`.
+
 ## Repository layout
 
 ```
