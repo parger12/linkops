@@ -88,6 +88,19 @@ curl -s -X POST localhost:8000/api/links -H 'Content-Type: application/json' \
 # {"code":"aB3dE9x","short_url":"http://localhost:8000/aB3dE9x","url":"https://example.com/"}
 ```
 
+### Single VM (Oracle Cloud or any Ubuntu host)
+
+`deploy/oracle/install.sh` installs Docker, clones the repo to `/opt/linkops`, writes `/opt/linkops/.env`
+(public `BASE_URL`, random Postgres password, worker metrics bound to localhost), opens the port in iptables
+and runs the compose stack as the `linkops` systemd service, so it comes back after a reboot.
+
+```bash
+ssh ubuntu@<vm-ip> 'curl -fsSL https://raw.githubusercontent.com/parger12/linkops/main/deploy/oracle/install.sh | bash'
+```
+
+Re-run the same command to update to the latest `main`. Also allow ingress TCP 80 in the VCN security list.
+Useful commands on the VM: `systemctl status linkops`, `cd /opt/linkops && sudo docker compose logs -f`.
+
 ### Kubernetes (kind + Argo CD)
 
 ```bash
@@ -151,4 +164,5 @@ charts/linkops/  Helm chart
 gitops/          Argo CD ApplicationSet + per-env values (CI writes image tags here)
 infra/terraform/ kind cluster + platform add-ons
 scripts/         smoke test
+deploy/oracle/   single-VM install script + systemd unit
 ```

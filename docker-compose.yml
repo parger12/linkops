@@ -1,8 +1,9 @@
 # Local development stack: `make up`
+# On a server, put overrides in a .env file next to this file (see deploy/oracle/).
 name: linkops
 
 x-app-env: &app-env
-  DATABASE_URL: postgresql://linkops:linkops@postgres:5432/linkops
+  DATABASE_URL: postgresql://linkops:${POSTGRES_PASSWORD:-linkops}@postgres:5432/linkops
   REDIS_URL: redis://redis:6379/0
 
 services:
@@ -11,8 +12,8 @@ services:
     image: linkops-api:dev
     environment:
       <<: *app-env
-      BASE_URL: http://localhost:8000
-    ports: ["8000:8000"]
+      BASE_URL: ${BASE_URL:-http://localhost:8000}
+    ports: ["${API_PORT:-8000}:8000"]
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
@@ -22,7 +23,7 @@ services:
     build: { context: apps/worker, target: runtime }
     image: linkops-worker:dev
     environment: *app-env
-    ports: ["9100:9100"]
+    ports: ["${WORKER_METRICS_PORT:-9100}:9100"]
     depends_on:
       api: { condition: service_healthy }  # api creates the schema
     restart: unless-stopped
@@ -31,13 +32,14 @@ services:
     image: postgres:17-alpine
     environment:
       POSTGRES_USER: linkops
-      POSTGRES_PASSWORD: linkops
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-linkops}
       POSTGRES_DB: linkops
     volumes: [pgdata:/var/lib/postgresql/data]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U linkops"]
       interval: 5s
       retries: 10
+    restart: unless-stopped
 
   redis:
     image: redis:7-alpine
@@ -45,6 +47,7 @@ services:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
       retries: 10
+    restart: unless-stopped
 
 volumes:
   pgdata:
