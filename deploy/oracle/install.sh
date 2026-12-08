@@ -14,8 +14,18 @@ HTTP_PORT="${HTTP_PORT:-80}"
 log() { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
 
 if ! command -v docker >/dev/null 2>&1; then
+  # Docker's apt repo directly: get.docker.com also pulls packages that don't exist for older releases.
   log "installing Docker"
-  curl -fsSL https://get.docker.com | sudo sh
+  . /etc/os-release
+  sudo install -m 0755 -d /etc/apt/keyrings
+  sudo curl -fsSL "https://download.docker.com/linux/ubuntu/gpg" -o /etc/apt/keyrings/docker.asc
+  sudo chmod a+r /etc/apt/keyrings/docker.asc
+  echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc]" \
+       "https://download.docker.com/linux/ubuntu $VERSION_CODENAME stable" |
+    sudo tee /etc/apt/sources.list.d/docker.list >/dev/null
+  sudo apt-get -qq update
+  sudo DEBIAN_FRONTEND=noninteractive apt-get -y -qq install \
+    docker-ce docker-ce-cli containerd.io docker-compose-plugin docker-buildx-plugin >/dev/null
 fi
 sudo systemctl enable --now docker
 sudo apt-get install -y -qq git python3 >/dev/null
